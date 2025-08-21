@@ -14,6 +14,23 @@ class ApiService {
     });
   }
 
+  // Dummy login for now
+  async login(username, password) {
+    // Mock response to simulate backend validation
+    return new Promise((resolve, reject) => {
+      setTimeout(() => {
+        if (username === 'admin' && password === 'password') {
+          resolve({ token: 'dummy-jwt-token', username });
+        } else {
+          reject({ message: 'Invalid credentials' });
+        }
+      }, 800); // Simulate network delay
+    });
+    // For real API, use:
+    // const response = await this.client.post('/auth/login', { username, password });
+    // return response.data;
+  }
+
   async createMatch(matchData) {
     const response = await this.client.post('/matches', matchData);
     return response.data;
@@ -24,7 +41,7 @@ class ApiService {
     return response.data;
   }
 
-  // Add more API calls as needed
+  // Add other API calls as needed
 }
 
 export default new ApiService();
