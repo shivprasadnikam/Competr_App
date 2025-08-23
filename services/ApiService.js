@@ -1,8 +1,7 @@
-// services/ApiService.js
-
 import axios from 'axios';
+import AsyncStorage from '@react-native-async-storage/async-storage';
 
-const API_BASE_URL = 'http://your-backend-url:8080/api';
+const API_BASE_URL = 'http://192.168.1.3:8082/api';
 
 class ApiService {
   constructor() {
@@ -12,36 +11,35 @@ class ApiService {
         'Content-Type': 'application/json',
       },
     });
-  }
 
-  // Dummy login for now
-  async login(username, password) {
-    // Mock response to simulate backend validation
-    return new Promise((resolve, reject) => {
-      setTimeout(() => {
-        if (username === 'admin' && password === 'password') {
-          resolve({ token: 'dummy-jwt-token', username });
-        } else {
-          reject({ message: 'Invalid credentials' });
+    // Attach token to every request if present
+    this.client.interceptors.request.use(
+      async (config) => {
+        const token = await AsyncStorage.getItem('authToken');
+        if (token) {
+          config.headers.Authorization = `Bearer ${token}`;
         }
-      }, 800); // Simulate network delay
-    });
-    // For real API, use:
-    // const response = await this.client.post('/auth/login', { username, password });
-    // return response.data;
+        return config;
+      },
+      (error) => Promise.reject(error)
+    );
   }
 
-  async createMatch(matchData) {
-    const response = await this.client.post('/matches', matchData);
-    return response.data;
+   // Login and store token
+  async login(mobile, password) {
+    console.log('Payload sent to backend:', { mobile, password });
+    const response = await this.client.post('/users/login', { mobile, password });
+    console.log('Login response:', response.data); 
+    const { token, userId, status, errorMessage } = response.data;
+    if (token) {
+      await AsyncStorage.setItem('authToken', token);
+    }
+    // Return all relevant fields from backend
+    return { token, userId, status, errorMessage };
   }
 
-  async updateScore(matchId, scoreUpdate) {
-    const response = await this.client.put(`/matches/${matchId}/score`, scoreUpdate);
-    return response.data;
-  }
 
-  // Add other API calls as needed
+  // Add additional API methods here, token will be sent automatically
 }
 
 export default new ApiService();

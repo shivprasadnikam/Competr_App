@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import ApiService from '../services/ApiService'; 
 import {
   View,
   Text,
@@ -9,27 +10,31 @@ import {
   Platform,
   ScrollView,
 } from 'react-native';
-
 export default function LoginScreen({ navigation }) {
   const [mobile, setMobile] = useState('');
   const [password, setPassword] = useState('');
   const [secure, setSecure] = useState(true);
   const [loading, setLoading] = useState(false);
-
-const onLogin = () => {
+const onLogin = async () => {
   if (!mobile.trim() || !password.trim()) {
     alert('Please enter both mobile number and password.');
     return;
   }
-  setLoading(true);
-  setTimeout(() => {
+  try {
+    setLoading(true);
+    console.log('Calling ApiService.login...');
+    const response = await ApiService.login(mobile, password);
     setLoading(false);
-    if (mobile === '1234567890' && password === 'password') {
-      navigation.replace('Home');  // Navigate to Home on success
+    if (response.token) {
+      navigation.replace('Home'); 
+      console.log('Login successful, userId:', response.userId);
     } else {
       alert('Invalid credentials.');
     }
-  }, 800);
+  } catch (error) {
+    setLoading(false);
+    alert('Login failed. Please try again.');
+  }
 };
 
 
@@ -96,7 +101,7 @@ const onLogin = () => {
 
           <View style={styles.signupRow}>
             <Text style={styles.bottomText}>Don't have an account? </Text>
-            <TouchableOpacity onPress={() => navigation.navigate('Register')}>
+            <TouchableOpacity onPress={() => navigation.navigate('RegisterUser')}>
               <Text style={styles.signUp}>Sign Up</Text>
             </TouchableOpacity>
           </View>
