@@ -11,32 +11,45 @@ import {
   Platform,
   ScrollView,
 } from 'react-native';
-
+import ApiService from '../services/ApiService';
 export default function RegisterScreen({ navigation }) {
-  const [phone, setPhone] = useState('');
+  const [phoneNumber, setPhoneNumber] = useState('');
   const [password, setPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
+  const [userName, setUserName] = useState('');
   const [securePassword, setSecurePassword] = useState(true);
   const [secureConfirm, setSecureConfirm] = useState(true);
   const [loading, setLoading] = useState(false);
 
-  const onRegister = () => {
-    if (!phone.trim() || !password.trim() || !confirmPassword.trim()) {
-      alert('Please fill all fields');
-      return;
-    }
-    if (password !== confirmPassword) {
-      alert("Passwords don't match");
-      return;
-    }
-    setLoading(true);
-    setTimeout(() => {
-      setLoading(false);
-      // Dummy register flow, replace with API call
+const onRegister = async () => {
+  if (!userName.trim() || !phoneNumber.trim() || !password.trim() || !confirmPassword.trim()) {
+    alert('Please fill all fields');
+    return;
+  }
+  if (password !== confirmPassword) {
+    alert("Passwords don't match");
+    return;
+  }
+  setLoading(true);
+  try {
+    const result = await ApiService.registerUser(phoneNumber, password, userName);
+
+    setLoading(false);
+
+    if (result.status) {
+      console.log('Registration successful, userName:', result.userName);
       alert('Registered successfully!');
       navigation.replace('Login');
-    }, 1000);
-  };
+    } else {
+      alert(result.errorMessage || 'Registration failed.');
+    }
+  } catch (error) {
+    setLoading(false);
+    alert('Error during registration. Please try again.');
+    console.error('Registration error:', error);
+  }
+};
+
 
   return (
     <KeyboardAvoidingView
@@ -52,6 +65,18 @@ export default function RegisterScreen({ navigation }) {
         <View style={styles.innerContainer}>
           <Text style={styles.title}>Register</Text>
 
+          {/* 👇 New Username Field */}
+          <Text style={styles.label}>Enter your username</Text>
+          <View style={styles.inputRow}>
+            <TextInput
+              style={styles.inputF}
+              placeholder="Enter Your Username"
+              placeholderTextColor="#aaa"
+              value={userName}
+              onChangeText={setUserName}
+            />
+          </View>
+
           <Text style={styles.label}>Enter your mobile number</Text>
           <View style={styles.inputRow}>
             <Text style={styles.countryCode}>+91</Text>
@@ -60,8 +85,8 @@ export default function RegisterScreen({ navigation }) {
               keyboardType="phone-pad"
               placeholder="1712345678"
               placeholderTextColor="#aaa"
-              value={phone}
-              onChangeText={setPhone}
+              value={phoneNumber}
+              onChangeText={setPhoneNumber}
               maxLength={10}
             />
           </View>

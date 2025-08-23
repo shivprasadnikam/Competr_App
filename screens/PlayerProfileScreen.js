@@ -1,49 +1,97 @@
 // screens/PlayerProfileScreen.js
-import React from 'react';
-import { View, Text, StyleSheet, Image } from 'react-native';
+import React, { useEffect, useState } from 'react';
+import { View, Text, StyleSheet, ActivityIndicator, Alert } from 'react-native';
+import ApiService from '../services/ApiService';  
+import AsyncStorage from '@react-native-async-storage/async-storage';
 
-const dummyPlayer = {
-  name: 'You',
-  rating: 1325,
-  tier: 'Silver',
-  matchesPlayed: 42,
-  winRate: 68, // %
-};
 
 export default function PlayerProfileScreen() {
+  const [profile, setProfile] = useState(null);
+  const [loading, setLoading] = useState(true);
+
+  useEffect(() => {
+    const fetchProfile = async () => {
+      try {
+        const userName = await AsyncStorage.getItem('userName');
+        console.log('Fetching profile for userName:', userName);
+        const data = await ApiService.getProfile(userName);
+        setProfile(data);
+      } catch (error) {
+        Alert.alert('Error', 'Failed to load profile data.');
+      } finally {
+        setLoading(false);
+      }
+    };
+    fetchProfile();
+  }, []);
+
+  if (loading) {
+    return (
+      <View style={styles.loadingContainer}>
+        <ActivityIndicator size="large" color="#161616" />
+      </View>
+    );
+  }
+
+  if (!profile) {
+    return (
+      <View style={styles.container}>
+        <Text style={styles.errorText}>Unable to load profile.</Text>
+      </View>
+    );
+  }
+
   return (
     <View style={styles.container}>
-      <Text style={styles.title}>My Profile</Text>
-      {/* Optionally profile picture */}
+    
       <View style={styles.avatar}>
-        <Text style={styles.avatarText}>{dummyPlayer.name.charAt(0)}</Text>
+        <Text style={styles.avatarText}>{profile.userName.charAt(0)}</Text>
       </View>
-      <Text style={styles.name}>{dummyPlayer.name}</Text>
-      <Text style={styles.tier}>{dummyPlayer.tier} Tier</Text>
-      <Text style={styles.rating}>Rating: {dummyPlayer.rating}</Text>
+
+      <Text style={styles.name}>{profile.userName}</Text>
+      <Text style={styles.tier}>{profile.tier} Tier</Text>
+      <Text style={styles.rating}>Rating: {profile.rating}</Text>
+
       <View style={styles.stats}>
-        <Text style={styles.statText}>Matches Played: {dummyPlayer.matchesPlayed}</Text>
-        <Text style={styles.statText}>Win Rate: {dummyPlayer.winRate}%</Text>
+        <Text style={styles.statText}>Matches Played: {profile.matchesPlayed}</Text>
+        <Text style={styles.statText}>Win Rate: {profile.winRate}%</Text>
       </View>
     </View>
   );
 }
 
+// Placeholder for userId retrieval, customize as needed
+async function getUserIdSomehow() {
+  // For example, from AsyncStorage or context
+  // c
+  return '12345'; // hardcoded example
+}
+
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: '#181818',
+    backgroundColor: '#fff',
     alignItems: 'center',
-    paddingTop: 48,
+    paddingTop: 40,
+    paddingHorizontal: 20,
+  },
+  loadingContainer: {
+    flex: 1,
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  errorText: {
+    fontSize: 16,
+    color: 'red',
   },
   title: {
-    fontSize: 28,
+    fontSize: 27,
     fontWeight: 'bold',
-    color: '#FF0000',
+    color: '#1a1a1a',
     marginBottom: 24,
   },
   avatar: {
-    backgroundColor: '#D32F2F',
+    backgroundColor: '#161616',
     width: 100,
     height: 100,
     borderRadius: 50,
@@ -52,22 +100,22 @@ const styles = StyleSheet.create({
     marginBottom: 16,
   },
   avatarText: {
-    color: '#FFF',
+    color: '#fff',
     fontSize: 50,
     fontWeight: 'bold',
   },
   name: {
     fontSize: 26,
-    color: '#FFF',
+    color: '#111',
     fontWeight: '600',
   },
   tier: {
-    color: '#E0E0E0',
+    color: '#555',
     fontSize: 18,
     marginVertical: 8,
   },
   rating: {
-    color: '#FF0000',
+    color: '#161616',
     fontSize: 22,
     fontWeight: 'bold',
   },
@@ -75,7 +123,7 @@ const styles = StyleSheet.create({
     marginTop: 32,
   },
   statText: {
-    color: '#CCC',
+    color: '#777',
     fontSize: 16,
     marginBottom: 8,
   },

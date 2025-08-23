@@ -16,8 +16,8 @@ export default function AppNavigator() {
     <Stack.Navigator
       initialRouteName="Splash"
       screenOptions={{
-        headerStyle: { backgroundColor: '#181818' },
-        headerTintColor: '#FF0000',
+        headerStyle: { backgroundColor: '#fffefeff' },
+        headerTintColor: '#000000ff',
         headerTitleStyle: { fontWeight: 'bold' },
       }}
     >
@@ -41,10 +41,14 @@ export default function AppNavigator() {
         component={RegisterScreen}
         options={{ headerShown: false }}
       />
+      <Stack.Screen
+        name="PlayerProfile"
+        component={PlayerProfileScreen}
+        options={{ title: 'Profile' }}
+      />
       <Stack.Screen name="MatchCreation" component={MatchCreationScreen} />
       <Stack.Screen name="Leaderboard" component={LeaderboardScreen} />
       <Stack.Screen name="Challenge" component={ChallengeScreen} />
-      <Stack.Screen name="PlayerProfile" component={PlayerProfileScreen} />
     </Stack.Navigator>
   );
 }
