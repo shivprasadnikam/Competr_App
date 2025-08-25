@@ -62,6 +62,13 @@ export default function HomeScreen() {
           </TouchableOpacity>
 
           <TouchableOpacity
+            style={styles.btnPrimary}
+            onPress={() => navigation.navigate('MatchHistory')}
+          >
+            <Text style={styles.btnText}>Match History</Text>
+          </TouchableOpacity>
+
+          <TouchableOpacity
             style={styles.btnOutline}
             onPress={() => navigation.navigate('PlayerProfile')}
           >

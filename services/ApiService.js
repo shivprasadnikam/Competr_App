@@ -7,9 +7,7 @@ class ApiService {
   constructor() {
     this.client = axios.create({
       baseURL: API_BASE_URL,
-      headers: {
-        'Content-Type': 'application/json',
-      },
+      headers: { 'Content-Type': 'application/json' },
     });
 
     // Attach token to every request if present
@@ -23,7 +21,8 @@ class ApiService {
       },
       (error) => Promise.reject(error)
     );
-    // Handle 401 responses globally
+
+    // Handle unauthorized responses globally
     this.client.interceptors.response.use(
       (response) => response,
       async (error) => {
@@ -35,78 +34,170 @@ class ApiService {
     );
   }
 
-  // Login method: sends mobile,password, stores token if successful
+  // --- Auth APIs ---
   async login(mobile, password) {
     try {
-      console.log('Payload sent to backend:', { mobile, password });
-      const response = await this.client.post('/users/login', { mobile, password });
-      console.log('Login response:', response.data);
+      const response = await this.client.post('/players/login', { mobile, password });
+      const { token, userId, status, errorMessage, userName } = response.data;
 
-      const { token, userId, status, errorMessage ,userName} = response.data;
-      if (token) {
-        await AsyncStorage.setItem('authToken', token);
-      }
-      if(userName){
-        await AsyncStorage.setItem('userName', userName);
-      }
-      return { token, userId, status, errorMessage ,userName};
+      if (token) await AsyncStorage.setItem('authToken', token);
+      if (userName) await AsyncStorage.setItem('userName', userName);
+
+      return { token, userId, status, errorMessage, userName };
     } catch (error) {
-      console.error('Login error:', error);
+      console.error('Login error:', error.response?.data || error.message);
       throw error;
     }
   }
 
-  // Logout method: clears stored token
+  async registerUser(phoneNumber, password, userName) {
+    try {
+      const response = await this.client.post('/players/register', {
+        phoneNumber, password, userName,
+      });
+
+      const { token, userId, status, errorMessage, userName: returnedName } = response.data;
+      if (token) await AsyncStorage.setItem('authToken', token);
+      if (returnedName) await AsyncStorage.setItem('userName', returnedName);
+
+      return { token, userId, status, errorMessage, userName: returnedName };
+    } catch (error) {
+      console.error('Register error:', error.response?.data || error.message);
+      throw error;
+    }
+  }
+
   async logout() {
     await AsyncStorage.removeItem('authToken');
+    await AsyncStorage.removeItem('userName');
   }
-
-async registerUser(phoneNumber, password, userName) {
-  try {
-    console.log('Payload sent to backend:', { phoneNumber, password, userName });
-
-    // 👇 Call your backend registration API (change endpoint if needed)
-    const response = await this.client.post('users/register', { 
-      phoneNumber, 
-      password, 
-      userName 
-    });
-
-    console.log('Register response:', response.data);
-
-    const { token, userId, status, errorMessage, userName: returnedName } = response.data;
-
-    if (token) {
-      await AsyncStorage.setItem('authToken', token);
-    }
-
-    if (returnedName) {
-      await AsyncStorage.setItem('userName', returnedName);
-    }
-
-    return { token, userId, status, errorMessage, userName: returnedName };
-
-  } catch (error) {
-    console.error('Register error:', error.response?.data || error.message || error);
-    throw error;
-  }
-}
-
-
 
   async getProfile(userName) {
-  try {
-    console.log('Fetching profile for userName:', userName);
-    const response = await this.client.post(`/profiles/userName`, { userName });
-    return response.data;
-  } catch (error) {
-    console.error('Fetch profile error:', error);
-    throw error;
+    try {
+      const response = await this.client.get(`/profiles/${userName}`);
+      return response.data;
+    } catch (error) {
+      console.error('Fetch profile error:', error.response?.data || error.message);
+      throw error;
+    }
   }
-}
 
+  // --- Player APIs ---
+  async fetchPlayers(userName) {
+    try {
+      const response = await this.client.post('/match/findPlayer', { userName });
+      return response.data; // expect array of player names
+    } catch (error) {
+      console.error('Fetch players error:', error.response?.data || error.message);
+      throw error;
+    }
+  }
 
+  // --- Match APIs ---
+  async createMatch(playerIds, matchType) {
+    try {
+      const response = await this.client.post('/match/create', { playerIds, matchType });
+      return response.data;
+    } catch (error) {
+      console.error('Create match error:', error.response?.data || error.message);
+      throw error;
+    }
+  }
 
+  async saveMatchResult(matchData) {
+    try {
+      const response = await this.client.post('/match/result', matchData);
+      return response.data;
+    } catch (error) {
+      console.error('Save match result error:', error.response?.data || error.message);
+      throw error;
+    }
+  }
+
+  async getMatchHistory(playerId = null, limit = 50) {
+    try {
+      const params = {};
+      if (playerId) params.playerId = playerId;
+      if (limit) params.limit = limit;
+
+      const response = await this.client.get('/match/history', { params });
+      return response.data;
+    } catch (error) {
+      console.error('Get match history error:', error.response?.data || error.message);
+      throw error;
+    }
+  }
+
+  async updateMatchScore(matchId, scoreData) {
+    try {
+      const response = await this.client.put(`/match/${matchId}/score`, scoreData);
+      return response.data;
+    } catch (error) {
+      console.error('Update match score error:', error.response?.data || error.message);
+      throw error;
+    }
+  }
+
+  // --- Challenge APIs ---
+  async getChallenges() {
+    try {
+      const response = await this.client.get('/challenges');
+      return response.data;
+    } catch (error) {
+      console.error('Get challenges error:', error.response?.data || error.message);
+      throw error;
+    }
+  }
+
+  async createChallenge(challengeData) {
+    try {
+      const response = await this.client.post('/challenges/create', challengeData);
+      return response.data;
+    } catch (error) {
+      console.error('Create challenge error:', error.response?.data || error.message);
+      throw error;
+    }
+  }
+
+  async respondToChallenge(challengeId, response) {
+    try {
+      const apiResponse = await this.client.put(`/challenges/${challengeId}/respond`, { response });
+      return apiResponse.data;
+    } catch (error) {
+      console.error('Respond to challenge error:', error.response?.data || error.message);
+      throw error;
+    }
+  }
+
+  async cancelChallenge(challengeId) {
+    try {
+      const response = await this.client.delete(`/challenges/${challengeId}`);
+      return response.data;
+    } catch (error) {
+      console.error('Cancel challenge error:', error.response?.data || error.message);
+      throw error;
+    }
+  }
+
+  async getSentChallenges() {
+    try {
+      const response = await this.client.get('/challenges/sent');
+      return response.data;
+    } catch (error) {
+      console.error('Get sent challenges error:', error.response?.data || error.message);
+      throw error;
+    }
+  }
+
+  async getReceivedChallenges() {
+    try {
+      const response = await this.client.get('/challenges/received');
+      return response.data;
+    } catch (error) {
+      console.error('Get received challenges error:', error.response?.data || error.message);
+      throw error;
+    }
+  }
 }
 
 export default new ApiService();
