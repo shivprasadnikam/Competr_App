@@ -18,31 +18,48 @@ export default function MatchScreen({ route, navigation }) {
   const [isMatchEnded, setIsMatchEnded] = useState(false);
   const [showResultModal, setShowResultModal] = useState(false);
   const [matchResult, setMatchResult] = useState(null);
+  const [currentMatchId, setCurrentMatchId] = useState(matchId);
 
   // Animations
   const [scoreAnimA] = useState(new Animated.Value(1));
   const [scoreAnimB] = useState(new Animated.Value(1));
   const [pulseAnim] = useState(new Animated.Value(1));
 
+  // Create match if no matchId provided
+  useEffect(() => {
+    const createMatchIfNeeded = async () => {
+      if (!currentMatchId && players && matchType) {
+        try {
+          const matchResponse = await ApiService.createMatch(players, matchType);
+          setCurrentMatchId(matchResponse.matchId || matchResponse.id);
+        } catch (error) {
+          console.error('Failed to create match:', error);
+          // Continue without matchId - will save result without backend match
+        }
+      }
+    };
+    createMatchIfNeeded();
+  }, []);
+
   // Pulse animation for serving indicator
   useEffect(() => {
     const pulse = Animated.loop(
       Animated.sequence([
         Animated.timing(pulseAnim, {
-          toValue: 1.1,
-          duration: 1000,
+          toValue: 1.2,
+          duration: 800,
           useNativeDriver: true,
         }),
         Animated.timing(pulseAnim, {
           toValue: 1,
-          duration: 1000,
+          duration: 800,
           useNativeDriver: true,
         }),
       ])
     );
     pulse.start();
     return () => pulse.stop();
-  }, []);
+  }, [serving]);
 
   // Score animation
   const animateScore = (team) => {
@@ -105,7 +122,7 @@ export default function MatchScreen({ route, navigation }) {
         duration,
         startTime: matchStartTime.toISOString(),
         endTime: matchEndTime.toISOString(),
-        matchId
+        matchId: currentMatchId
       };
       
       // Save match result to backend

@@ -1,63 +1,31 @@
 import React, { useState, useEffect } from 'react';
-import { View, Text, TouchableOpacity, StyleSheet, FlatList, Animated } from 'react-native';
+import { 
+  View, 
+  Text, 
+  TouchableOpacity, 
+  StyleSheet, 
+  FlatList, 
+  Animated, 
+  ActivityIndicator, 
+  RefreshControl, 
+  Alert 
+} from 'react-native';
+import AsyncStorage from '@react-native-async-storage/async-storage';
+import ApiService from '../services/ApiService';
 
 export default function MatchHistoryScreen({ navigation }) {
   const [pulseAnim] = useState(new Animated.Value(1));
   const [selectedFilter, setSelectedFilter] = useState('ALL');
+  const [matchHistory, setMatchHistory] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [refreshing, setRefreshing] = useState(false);
+  const [currentUser, setCurrentUser] = useState('');
 
-  // Sample match history data - in a real app, this would come from API/storage
-  const [matchHistory] = useState([
-    {
-      id: '1',
-      date: '2024-08-24',
-      time: '14:30',
-      players: ['John Doe', 'Jane Smith'],
-      scores: [11, 8],
-      matchType: 'SINGLES',
-      duration: '12 min',
-      winner: 0,
-    },
-    {
-      id: '2',
-      date: '2024-08-23',
-      time: '16:45',
-      players: ['Team Alpha', 'Team Beta'],
-      scores: [21, 19],
-      matchType: 'DOUBLES',
-      duration: '18 min',
-      winner: 0,
-    },
-    {
-      id: '3',
-      date: '2024-08-22',
-      time: '10:15',
-      players: ['Mike Johnson', 'Sarah Wilson'],
-      scores: [9, 11],
-      matchType: 'SINGLES',
-      duration: '15 min',
-      winner: 1,
-    },
-    {
-      id: '4',
-      date: '2024-08-21',
-      time: '19:20',
-      players: ['Team Rocket', 'Team Thunder'],
-      scores: [21, 17],
-      matchType: 'DOUBLES',
-      duration: '22 min',
-      winner: 0,
-    },
-    {
-      id: '5',
-      date: '2024-08-20',
-      time: '13:00',
-      players: ['Alex Brown', 'Chris Davis'],
-      scores: [11, 13],
-      matchType: 'SINGLES',
-      duration: '16 min',
-      winner: 1,
-    },
-  ]);
+  // Load current user and fetch match history
+  useEffect(() => {
+    loadCurrentUser();
+    fetchMatchHistory();
+  }, []);
 
   // Pulse animation for header
   useEffect(() => {
@@ -78,6 +46,69 @@ export default function MatchHistoryScreen({ navigation }) {
     pulse.start();
     return () => pulse.stop();
   }, []);
+
+  const loadCurrentUser = async () => {
+    try {
+      const userName = await AsyncStorage.getItem('userName');
+      setCurrentUser(userName || '');
+    } catch (error) {
+      console.error('Error loading current user:', error);
+    }
+  };
+
+  const fetchMatchHistory = async () => {
+    try {
+      setLoading(true);
+      const response = await ApiService.getMatchHistory(null, 50);
+      
+      // Handle different response formats from backend
+      let historyData = [];
+      if (Array.isArray(response)) {
+        historyData = response;
+      } else if (response && Array.isArray(response.matches)) {
+        historyData = response.matches;
+      } else if (response && Array.isArray(response.data)) {
+        historyData = response.data;
+      } else {
+        console.log('Unexpected response format:', response);
+        historyData = [];
+      }
+      
+      // Transform API data to match our component format
+      const transformedData = historyData.map((match, index) => ({
+        id: match.id || match.matchId || index.toString(),
+        date: match.endTime ? new Date(match.endTime).toISOString().split('T')[0] : 
+              match.matchDate ? new Date(match.matchDate).toISOString().split('T')[0] : 
+              new Date().toISOString().split('T')[0],
+        time: match.endTime ? new Date(match.endTime).toLocaleTimeString('en-US', { 
+          hour: '2-digit', 
+          minute: '2-digit' 
+        }) : match.matchDate ? new Date(match.matchDate).toLocaleTimeString('en-US', { 
+          hour: '2-digit', 
+          minute: '2-digit' 
+        }) : '00:00',
+        players: match.players || ['Player 1', 'Player 2'],
+        scores: match.scores || [0, 0],
+        matchType: match.matchType || 'SINGLES',
+        duration: match.duration ? `${match.duration} min` : 'N/A',
+        winner: match.winner !== undefined ? match.winner : 0,
+      }));
+      
+      setMatchHistory(transformedData);
+    } catch (error) {
+      console.error('Error fetching match history:', error);
+      Alert.alert('Error', 'Failed to load match history. Please try again.');
+      setMatchHistory([]); // Set empty array on error
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const onRefresh = async () => {
+    setRefreshing(true);
+    await fetchMatchHistory();
+    setRefreshing(false);
+  };
 
   const filterOptions = ['ALL', 'SINGLES', 'DOUBLES'];
 
@@ -148,6 +179,15 @@ export default function MatchHistoryScreen({ navigation }) {
     </TouchableOpacity>
   );
 
+  if (loading) {
+    return (
+      <View style={styles.loadingContainer}>
+        <ActivityIndicator size="large" color="#000000ff" />
+        <Text style={styles.loadingText}>Loading match history...</Text>
+      </View>
+    );
+  }
+
   return (
     <View style={styles.container}>
       {/* Header */}
@@ -187,10 +227,21 @@ export default function MatchHistoryScreen({ navigation }) {
         keyExtractor={(item) => item.id}
         contentContainerStyle={styles.listContainer}
         showsVerticalScrollIndicator={false}
+        refreshControl={
+          <RefreshControl refreshing={refreshing} onRefresh={onRefresh} />
+        }
         ListEmptyComponent={
           <View style={styles.emptyContainer}>
             <Text style={styles.emptyText}>No matches found</Text>
-            <Text style={styles.emptySubtext}>Start playing to see your match history!</Text>
+            <Text style={styles.emptySubtext}>
+              {matchHistory.length === 0 
+                ? "Start playing to see your match history!" 
+                : "Try changing the filter to see more matches."
+              }
+            </Text>
+            <TouchableOpacity style={styles.refreshButton} onPress={onRefresh}>
+              <Text style={styles.refreshButtonText}>Refresh</Text>
+            </TouchableOpacity>
           </View>
         }
       />
@@ -199,10 +250,10 @@ export default function MatchHistoryScreen({ navigation }) {
       <View style={styles.footer}>
         <TouchableOpacity 
           style={styles.newMatchButton} 
-          onPress={() => navigation.navigate('MatchCreation')}
+          onPress={() => navigation.navigate('Match')}
           activeOpacity={0.8}
         >
-          <Text style={styles.newMatchButtonText}>Start New Match</Text>
+          <Text style={styles.newMatchButtonText}>🏓 Start New Match</Text>
         </TouchableOpacity>
       </View>
     </View>
@@ -413,6 +464,29 @@ const styles = StyleSheet.create({
     fontSize: 14,
     color: '#94a3b8',
     textAlign: 'center',
+    marginBottom: 16,
+  },
+  refreshButton: {
+    backgroundColor: '#000000ff',
+    paddingHorizontal: 24,
+    paddingVertical: 12,
+    borderRadius: 8,
+  },
+  refreshButtonText: {
+    color: '#ffffff',
+    fontSize: 16,
+    fontWeight: '600',
+  },
+  loadingContainer: {
+    flex: 1,
+    justifyContent: 'center',
+    alignItems: 'center',
+    backgroundColor: '#f8fafc',
+  },
+  loadingText: {
+    marginTop: 16,
+    fontSize: 16,
+    color: '#64748b',
   },
   footer: {
     paddingHorizontal: 24,

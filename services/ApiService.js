@@ -96,7 +96,12 @@ class ApiService {
   // --- Match APIs ---
   async createMatch(playerIds, matchType) {
     try {
-      const response = await this.client.post('/match/create', { playerIds, matchType });
+      const matchData = {
+        playerIds,
+        matchType,
+        match_date: new Date().toISOString(), // Backend compatibility
+      };
+      const response = await this.client.post('/match/create', matchData);
       return response.data;
     } catch (error) {
       console.error('Create match error:', error.response?.data || error.message);
@@ -195,6 +200,39 @@ class ApiService {
       return response.data;
     } catch (error) {
       console.error('Get received challenges error:', error.response?.data || error.message);
+      throw error;
+    }
+  }
+
+  // --- Leaderboard APIs ---
+  async getLeaderboard(limit = 50) {
+    try {
+      const response = await this.client.get('/leaderboard', { params: { limit } });
+      return response.data;
+    } catch (error) {
+      console.error('Get leaderboard error:', error.response?.data || error.message);
+      throw error;
+    }
+  }
+
+  async getPlayerRanking(userName) {
+    try {
+      const response = await this.client.get(`/leaderboard/player/${userName}`);
+      return response.data;
+    } catch (error) {
+      console.error('Get player ranking error:', error.response?.data || error.message);
+      throw error;
+    }
+  }
+
+  async getTopPlayers(matchType = 'ALL', limit = 10) {
+    try {
+      const response = await this.client.get('/leaderboard/top', {
+        params: { matchType, limit }
+      });
+      return response.data;
+    } catch (error) {
+      console.error('Get top players error:', error.response?.data || error.message);
       throw error;
     }
   }
